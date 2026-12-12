@@ -1,69 +1,143 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+import React, { useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Cloud,
+  ShieldCheck,
+  WifiOff,
+} from 'lucide-react';
+import { useVoyage } from '@/components/providers/VoyageProvider';
+import {
+  isGuestInitializedFlagSet,
+  markGuestInitialized,
+} from '@/lib/storage/repository';
+
+export default function LandingPage() {
+  const router = useRouter();
+  const { ready, authUser, supabaseConfigured } = useVoyage();
+  const isReturningUser =
+    ready && (Boolean(authUser) || isGuestInitializedFlagSet());
+
+  useEffect(() => {
+    if (isReturningUser) {
+      router.replace('/dashboard');
+    }
+  }, [isReturningUser, router]);
+
+  const handleGetStarted = () => {
+    markGuestInitialized();
+    router.push('/dashboard');
+  };
+
+  if (!ready || isReturningUser) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-[var(--bg-background)] p-6">
+        <div className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icons/voyage-mark.svg" alt="" className="h-8 w-8 rounded-lg" />
+          <span>Loading ATKR Voyage…</span>
         </div>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="min-h-dvh bg-[var(--bg-background)] text-[var(--text-primary)]">
+      <div className="mx-auto flex max-w-4xl flex-col px-4 py-12 sm:px-6 lg:py-20">
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/voyage-mark.svg"
+              alt="ATKR Voyage mark"
+              className="h-10 w-10 rounded-xl"
+            />
+            <div>
+              <p className="text-base font-semibold tracking-tight">ATKR Voyage</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Build Skills. Stay Consistent.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/auth"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+          >
+            {supabaseConfigured ? 'Sign In' : 'Account / Guest'}
+          </Link>
+        </header>
+
+        <section className="mt-12 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-10">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-primary)]">
+            Personal Learning Operating System
+          </p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+            Nine daily engineering habits, measured with honesty.
+          </h1>
+          <p className="mt-4 max-w-2xl text-base text-[var(--text-secondary)]">
+            Track programming, mathematics, communication, computation structures,
+            software development, freeCodeCamp, and Quant/VARC/LRDI aptitude every
+            day in your local timezone. Works immediately offline in guest mode, with
+            optional multi-device cloud sync.
+          </p>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleGetStarted}
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              Get Started in Guest Mode
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <Link
+              href="/auth"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--color-primary)]"
+            >
+              <Cloud className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+              {supabaseConfigured
+                ? 'Sign in for Cloud Sync'
+                : 'Cloud Sync Info'}
+            </Link>
+          </div>
+        </section>
+
+        <section className="mt-8 grid gap-4 sm:grid-cols-3" aria-label="Core capabilities">
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <CheckCircle2 className="h-5 w-5 text-[var(--color-success)]" aria-hidden="true" />
+            <h2 className="mt-3 text-sm font-semibold">Strict 9-Task Engine</h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Self-reported counts, composite checklists, overachievement tracking,
+              and honest zero-baseline streaks.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <WifiOff className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
+            <h2 className="mt-3 text-sm font-semibold">Local-First &amp; Installable</h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              IndexedDB persistence with PWA install support for Android, iOS, and
+              desktop browsers.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5 text-[var(--color-warning)]" aria-hidden="true" />
+              <ShieldCheck className="h-5 w-5 text-[var(--color-success)]" aria-hidden="true" />
+            </div>
+            <h2 className="mt-3 text-sm font-semibold">Private by Default</h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              No trackers, no ads, no public leaderboards. Export or import full
+              JSON &amp; CSV backups anytime.
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
