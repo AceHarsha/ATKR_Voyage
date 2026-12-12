@@ -141,9 +141,6 @@ export async function ensureOwnerSeeded(
       updatedAt: nowIso,
     };
     await db.profiles.put(profile);
-    if (ownerId === GUEST_OWNER_ID) {
-      markGuestInitialized();
-    }
   }
 
   if (options?.seedDefaults !== false) {

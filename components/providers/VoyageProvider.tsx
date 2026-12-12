@@ -9,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getLocalDateString, DEFAULT_TIMEZONE } from '@/lib/dates';
 import { getDb, GUEST_OWNER_ID } from '@/lib/storage/db';
 import {
@@ -21,6 +21,7 @@ import {
   ensureOwnerSeeded,
   incrementDailyLogDelta,
   loadOwnerWorkspace,
+  markGuestInitialized,
   migrateGuestToCloud,
   type OwnerWorkspaceSnapshot,
   previewGuestMigration,
@@ -189,6 +190,7 @@ const VoyageContext = createContext<VoyageContextValue | null>(null);
 
 export function VoyageProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const supabaseConfigured = useMemo(() => isSupabaseConfigured(), []);
   const [ready, setReady] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
@@ -321,6 +323,14 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
       active = false;
     };
   }, []);
+
+  // Mark guest mode initialized once the user enters an active workspace route
+  useEffect(() => {
+    if (!ready || !isGuest) return;
+    if (pathname !== '/' && !pathname.startsWith('/auth')) {
+      markGuestInitialized();
+    }
+  }, [ready, isGuest, pathname]);
 
   // Load workspace whenever ownerId changes
   useEffect(() => {
