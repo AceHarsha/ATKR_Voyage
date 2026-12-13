@@ -113,7 +113,7 @@ export default function ProjectsPage() {
         <button
           type="button"
           onClick={openNew}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
           New Project
@@ -131,7 +131,7 @@ export default function ProjectsPage() {
           <button
             type="button"
             onClick={openNew}
-            className="mt-4 min-h-[44px] rounded-xl bg-[var(--color-primary)] px-5 text-xs font-semibold text-white"
+            className="mt-4 min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-5 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
           >
             Create First Project
           </button>
@@ -291,7 +291,7 @@ export default function ProjectsPage() {
                       />
                       <button
                         type="submit"
-                        className="min-h-[40px] rounded-xl bg-[var(--color-primary)] px-3 text-xs font-semibold text-white"
+                        className="min-h-[40px] rounded-xl bg-[var(--color-primary-solid)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                       >
                         Add
                       </button>
@@ -383,7 +383,7 @@ export default function ProjectsPage() {
                       </label>
                       <button
                         type="submit"
-                        className="min-h-[40px] rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                        className="min-h-[40px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                       >
                         Log Contribution
                       </button>
@@ -540,7 +540,7 @@ export default function ProjectsPage() {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Save Project
               </button>

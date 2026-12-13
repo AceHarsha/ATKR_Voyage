@@ -3,7 +3,10 @@ import {
   getLocalDateString,
   DEFAULT_TIMEZONE,
 } from '@/lib/dates';
-import { createSeedTaskTemplates } from '@/lib/seeds/tasks';
+import {
+  createSeedTaskTemplates,
+  deterministicUuid,
+} from '@/lib/seeds/tasks';
 import { getDb, GUEST_OWNER_ID } from '@/lib/storage/db';
 import {
   isTaskComplete,
@@ -450,12 +453,13 @@ export async function restoreDailyLogSnapshot(
   localDate: string,
   taskKey: string,
   previousLog: DailyLog | null
-): Promise<void> {
+): Promise<DailyLog | null> {
   const db = getDb();
-  const current = await db.dailyLogs
-    .where('[ownerId+localDate+taskKey]')
-    .equals([ownerId, localDate, taskKey])
-    .first();
+  const current =
+    (await db.dailyLogs
+      .where('[ownerId+localDate+taskKey]')
+      .equals([ownerId, localDate, taskKey])
+      .first()) ?? null;
 
   if (!previousLog) {
     if (current) {
@@ -478,7 +482,7 @@ export async function restoreDailyLogSnapshot(
         payload: cleared as unknown as Record<string, unknown>,
       });
     }
-    return;
+    return current;
   }
 
   const expectedRevision = current ? current.revision : 0;
@@ -498,6 +502,7 @@ export async function restoreDailyLogSnapshot(
     expectedRevision,
     payload: restored as unknown as Record<string, unknown>,
   });
+  return current;
 }
 
 export async function resetDayLogs(
@@ -1140,26 +1145,79 @@ export async function applyBackupImport(params: {
   }
 
   const nowIso = new Date().toISOString();
-  const currentProfile = await ensureOwnerSeeded(ownerId, { seedDefaults: false });
+  const existingProfile = await db.profiles.get(ownerId);
+  const baseProfile = existingProfile
+    ? existingProfile
+    : await ensureOwnerSeeded(ownerId, { seedDefaults: false });
 
-  await db.profiles.put({
+  const profileExpectedRev = existingProfile ? existingProfile.revision : 0;
+  const nextProfile: UserProfile = {
     ...data.profile,
     ownerId,
-    revision: currentProfile.revision + 1,
+    revision: baseProfile.revision + 1,
     updatedAt: nowIso,
-  });
+  };
+  if (mode !== 'merge_keep_existing' || !existingProfile) {
+    await db.profiles.put(nextProfile);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'profiles',
+      entityId: ownerId,
+      operation: 'upsert',
+      expectedRevision: profileExpectedRev,
+      payload: nextProfile as unknown as Record<string, unknown>,
+    });
+  }
 
-  // Templates
+  // Templates: remap IDs to valid deterministic/target UUIDs and preserve FK links
   const existingTemplates = await db.taskTemplates
     .where('ownerId')
     .equals(ownerId)
     .toArray();
-  const existingTplIds = new Set(existingTemplates.map((t) => t.id));
+  const existingTplByKeyAndDate = new Map(
+    existingTemplates.map((t) => [`${t.stableTaskKey}::${t.effectiveFrom}`, t])
+  );
+  const templateIdMap = new Map<string, string>();
+
   for (const tpl of data.taskTemplates) {
-    if (!existingTplIds.has(tpl.id) || mode !== 'merge_keep_existing') {
-      await db.taskTemplates.put({ ...tpl, ownerId, updatedAt: nowIso });
+    const matchKey = `${tpl.stableTaskKey}::${tpl.effectiveFrom}`;
+    const existing = existingTplByKeyAndDate.get(matchKey);
+    const targetId = existing
+      ? existing.id
+      : tpl.isCore
+        ? deterministicUuid(`${ownerId}:tpl:${tpl.stableTaskKey}:v1:${tpl.effectiveFrom}`)
+        : deterministicUuid(`${ownerId}:tpl:${tpl.id}`);
+    templateIdMap.set(tpl.id, targetId);
+
+    if (existing && mode === 'merge_keep_existing') {
+      continue;
     }
+
+    const expectedRevision = existing ? existing.revision : 0;
+    const nextTpl: TaskTemplate = {
+      ...tpl,
+      id: targetId,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
+    await db.taskTemplates.put(nextTpl);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'task_templates',
+      entityId: nextTpl.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: nextTpl as unknown as Record<string, unknown>,
+    });
   }
+
+  const fallbackTplByKey = new Map(
+    (await db.taskTemplates.where('ownerId').equals(ownerId).toArray()).map((t) => [
+      t.stableTaskKey,
+      t.id,
+    ])
+  );
 
   // Daily Logs deduplicated by (localDate, taskKey)
   const existingLogs = await db.dailyLogs
@@ -1175,10 +1233,16 @@ export async function applyBackupImport(params: {
     const existing = existingByKey.get(key);
     if (existing && mode === 'merge_keep_existing') continue;
 
+    const mappedTemplateId =
+      templateIdMap.get(log.templateId) ??
+      fallbackTplByKey.get(log.taskKey) ??
+      deterministicUuid(`${ownerId}:tpl:${log.taskKey}:v1`);
+
     const record: DailyLog = {
       ...log,
-      id: existing ? existing.id : log.id,
+      id: existing ? existing.id : deterministicUuid(`${ownerId}:log:${log.id}`),
       ownerId,
+      templateId: mappedTemplateId,
       revision: existing ? existing.revision + 1 : 1,
       updatedAt: nowIso,
     };
@@ -1193,38 +1257,119 @@ export async function applyBackupImport(params: {
     });
   }
 
-  // Focus sessions, projects, milestones, activity, comm logs, bookmarks
+  // Focus sessions
   for (const s of data.focusSessions) {
-    const existing = await db.focusSessions.get(s.id);
+    const targetId =
+      s.ownerId === ownerId ? s.id : deterministicUuid(`${ownerId}:focus:${s.id}`);
+    const existing = await db.focusSessions.get(targetId);
     if (existing && existing.ownerId === ownerId && mode === 'merge_keep_existing') {
       continue;
     }
-    const next = { ...s, ownerId, updatedAt: nowIso };
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: FocusSession = {
+      ...s,
+      id: targetId,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
     await db.focusSessions.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'focus_sessions',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
+    });
   }
 
+  // Projects, milestones, activity with consistent FK remapping
+  const projectIdMap = new Map<string, string>();
   for (const p of data.projects) {
-    const existing = await db.projects.get(p.id);
+    const targetId =
+      p.ownerId === ownerId ? p.id : deterministicUuid(`${ownerId}:proj:${p.id}`);
+    projectIdMap.set(p.id, targetId);
+    const existing = await db.projects.get(targetId);
     if (existing && existing.ownerId === ownerId && mode === 'merge_keep_existing') {
       continue;
     }
-    await db.projects.put({ ...p, ownerId, updatedAt: nowIso });
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: Project = {
+      ...p,
+      id: targetId,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
+    await db.projects.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'projects',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
+    });
   }
 
+  const milestoneIdMap = new Map<string, string>();
   for (const m of data.projectMilestones) {
-    const existing = await db.projectMilestones.get(m.id);
+    const targetId =
+      m.ownerId === ownerId ? m.id : deterministicUuid(`${ownerId}:ms:${m.id}`);
+    milestoneIdMap.set(m.id, targetId);
+    const existing = await db.projectMilestones.get(targetId);
     if (existing && existing.ownerId === ownerId && mode === 'merge_keep_existing') {
       continue;
     }
-    await db.projectMilestones.put({ ...m, ownerId, updatedAt: nowIso });
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: ProjectMilestone = {
+      ...m,
+      id: targetId,
+      projectId: projectIdMap.get(m.projectId) ?? m.projectId,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
+    await db.projectMilestones.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'project_milestones',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
+    });
   }
 
   for (const a of data.projectActivity) {
-    const existing = await db.projectActivity.get(a.id);
+    const targetId =
+      a.ownerId === ownerId ? a.id : deterministicUuid(`${ownerId}:act:${a.id}`);
+    const existing = await db.projectActivity.get(targetId);
     if (existing && existing.ownerId === ownerId && mode === 'merge_keep_existing') {
       continue;
     }
-    await db.projectActivity.put({ ...a, ownerId, updatedAt: nowIso });
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: ProjectActivity = {
+      ...a,
+      id: targetId,
+      projectId: projectIdMap.get(a.projectId) ?? a.projectId,
+      milestoneId: a.milestoneId
+        ? (milestoneIdMap.get(a.milestoneId) ?? a.milestoneId)
+        : null,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
+    await db.projectActivity.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'project_activity',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
+    });
   }
 
   const existingComm = await db.communicationLogs
@@ -1235,20 +1380,49 @@ export async function applyBackupImport(params: {
   for (const c of data.communicationLogs) {
     const existing = commByDate.get(c.localDate);
     if (existing && mode === 'merge_keep_existing') continue;
-    await db.communicationLogs.put({
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: CommunicationLog = {
       ...c,
-      id: existing ? existing.id : c.id,
+      id: existing ? existing.id : deterministicUuid(`${ownerId}:comm:${c.id}`),
       ownerId,
+      revision: expectedRevision + 1,
       updatedAt: nowIso,
+    };
+    await db.communicationLogs.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'communication_logs',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
     });
   }
 
   for (const b of data.resourceBookmarks) {
-    const existing = await db.resourceBookmarks.get(b.id);
+    const targetId =
+      b.ownerId === ownerId ? b.id : deterministicUuid(`${ownerId}:bm:${b.id}`);
+    const existing = await db.resourceBookmarks.get(targetId);
     if (existing && existing.ownerId === ownerId && mode === 'merge_keep_existing') {
       continue;
     }
-    await db.resourceBookmarks.put({ ...b, ownerId, updatedAt: nowIso });
+    const expectedRevision = existing ? existing.revision : 0;
+    const next: ResourceBookmark = {
+      ...b,
+      id: targetId,
+      ownerId,
+      revision: expectedRevision + 1,
+      updatedAt: nowIso,
+    };
+    await db.resourceBookmarks.put(next);
+    await enqueueMutation({
+      ownerId,
+      entityType: 'resource_bookmarks',
+      entityId: next.id,
+      operation: 'upsert',
+      expectedRevision,
+      payload: next as unknown as Record<string, unknown>,
+    });
   }
 }
 

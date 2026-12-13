@@ -34,13 +34,13 @@ export default function LandingPage() {
     router.push('/dashboard');
   };
 
-  if (!ready || isReturningUser) {
+  if (isReturningUser) {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-[var(--bg-background)] p-6">
         <div className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/voyage-mark.svg" alt="" className="h-8 w-8 rounded-lg" />
-          <span>Loading ATKR Voyage…</span>
+          <span>Opening your ATKR Voyage dashboard…</span>
         </div>
       </main>
     );
@@ -91,7 +91,7 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={handleGetStarted}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[var(--color-primary-solid)] px-6 py-3 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
             >
               Get Started in Guest Mode
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

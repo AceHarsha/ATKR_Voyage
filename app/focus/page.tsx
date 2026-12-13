@@ -201,7 +201,7 @@ function FocusContent() {
                 onClick={() => setPhase('work')}
                 className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold ${
                   phase === 'work'
-                    ? 'bg-[var(--color-primary)] text-white'
+                    ? 'bg-[var(--color-primary-solid)] text-white'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -213,7 +213,7 @@ function FocusContent() {
                 onClick={() => setPhase('break')}
                 className={`min-h-[38px] rounded-xl px-3 text-xs font-semibold ${
                   phase === 'break'
-                    ? 'bg-[var(--color-success)] text-white'
+                    ? 'bg-[var(--color-success-solid)] text-white'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -272,7 +272,7 @@ function FocusContent() {
                 <button
                   type="button"
                   onClick={() => void handleStart()}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary-solid)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   <Play className="h-4 w-4" />
                   Start Focus Session
@@ -294,7 +294,7 @@ function FocusContent() {
                 <button
                   type="button"
                   onClick={() => void handleResume()}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-5 text-sm font-semibold text-white"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-primary-solid)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   <Play className="h-4 w-4" />
                   Resume

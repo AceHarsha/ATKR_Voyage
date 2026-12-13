@@ -250,34 +250,82 @@ export async function runCloudSync(ownerId: string): Promise<{
   const supabase = createClient();
   if (!supabase) return { status: 'local' };
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
-  if (userErr || !userData.user || userData.user.id !== ownerId) {
+  const {
+    data: userData,
+    error: userErr,
+  } = await supabase.auth.getUser().catch((err: unknown) => ({
+    data: { user: null },
+    error: {
+      message: err instanceof Error ? err.message : 'Network error',
+      status: 0,
+    },
+  }));
+
+  if (userErr) {
+    const msg = userErr.message || 'Unable to verify authentication session.';
+    const isNetwork =
+      (typeof navigator !== 'undefined' && !navigator.onLine) ||
+      /fetch|network|timeout|abort/i.test(msg);
+    if (isNetwork) {
+      return {
+        status: 'offline_pending',
+        errorMessage:
+          'Network unreachable while verifying Supabase session. Local changes remain saved and will retry automatically.',
+      };
+    }
     return {
       status: 'failed',
-      errorMessage: 'Session expired. Sign in again to synchronize.',
+      errorMessage: `Authentication error: ${msg}. Sign in again to synchronize.`,
     };
   }
 
-  // Step 1: Ensure remote templates exist if brand new cloud account
-  const { data: remoteTemplates, error: tplCheckErr } = await supabase
-    .from('task_templates')
-    .select('id')
-    .eq('owner_id', ownerId)
-    .limit(1);
-
-  if (tplCheckErr) {
-    return { status: 'failed', errorMessage: tplCheckErr.message };
+  if (!userData.user || userData.user.id !== ownerId) {
+    return {
+      status: 'failed',
+      errorMessage: 'Session expired or switched. Sign in again to synchronize.',
+    };
   }
 
-  if (!remoteTemplates || remoteTemplates.length === 0) {
-    const todayLocal = getLocalDateString(new Date(), DEFAULT_TIMEZONE);
-    const localProfile = await db.profiles.get(ownerId);
+  // Step 1: Ensure remote profile & templates exist if brand new cloud account
+  const [
+    { data: remoteProfiles, error: profCheckErr },
+    { data: remoteTemplates, error: tplCheckErr },
+  ] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('owner_id')
+      .eq('owner_id', ownerId)
+      .limit(1),
+    supabase
+      .from('task_templates')
+      .select('id')
+      .eq('owner_id', ownerId)
+      .limit(1),
+  ]);
+
+  if (profCheckErr || tplCheckErr) {
+    const rawMsg =
+      profCheckErr?.message ?? tplCheckErr?.message ?? 'Unable to query Supabase';
+    const isNetwork = /fetch|network|timeout|abort/i.test(rawMsg);
+    return {
+      status: isNetwork ? 'offline_pending' : 'failed',
+      errorMessage: isNetwork
+        ? 'Connection interrupted while checking cloud workspace. Changes are queued locally.'
+        : `Cloud workspace check failed: ${rawMsg}`,
+    };
+  }
+
+  const localProfile = await db.profiles.get(ownerId);
+  const todayLocal = getLocalDateString(new Date(), DEFAULT_TIMEZONE);
+  const trackingStart = localProfile?.trackingStartDate ?? todayLocal;
+
+  if (!remoteProfiles || remoteProfiles.length === 0) {
     const profilePayload = localProfile ?? {
       ownerId,
       displayName: userData.user.email?.split('@')[0] ?? 'Student',
       timezone: DEFAULT_TIMEZONE,
       theme: 'system',
-      trackingStartDate: todayLocal,
+      trackingStartDate: trackingStart,
       preferences: {
         language: 'both',
         difficulty: 'beginner',
@@ -292,7 +340,7 @@ export async function runCloudSync(ownerId: string): Promise<{
       updatedAt: new Date().toISOString(),
     };
 
-    await supabase.rpc('apply_sync_mutation', {
+    const { error: profSeedErr } = await supabase.rpc('apply_sync_mutation', {
       p_mutation_id: makeUuid(),
       p_entity_type: 'profiles',
       p_entity_id: ownerId,
@@ -300,13 +348,15 @@ export async function runCloudSync(ownerId: string): Promise<{
       p_expected_revision: 0,
       p_payload: profilePayload,
     });
+    if (profSeedErr) {
+      return { status: 'failed', errorMessage: profSeedErr.message };
+    }
+  }
 
-    const seedTemplates = createSeedTaskTemplates(
-      ownerId,
-      profilePayload.trackingStartDate
-    );
+  if (!remoteTemplates || remoteTemplates.length === 0) {
+    const seedTemplates = createSeedTaskTemplates(ownerId, trackingStart);
     for (const tpl of seedTemplates) {
-      await supabase.rpc('apply_sync_mutation', {
+      const { error: tplSeedErr } = await supabase.rpc('apply_sync_mutation', {
         p_mutation_id: makeUuid(),
         p_entity_type: 'task_templates',
         p_entity_id: tpl.id,
@@ -314,6 +364,9 @@ export async function runCloudSync(ownerId: string): Promise<{
         p_expected_revision: 0,
         p_payload: tpl,
       });
+      if (tplSeedErr) {
+        return { status: 'failed', errorMessage: tplSeedErr.message };
+      }
     }
   }
 
@@ -400,7 +453,10 @@ export async function runCloudSync(ownerId: string): Promise<{
 
   const tables: Array<{
     type: SyncEntityType;
-    query: PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>;
+    query: PromiseLike<{
+      data: Record<string, unknown>[] | null;
+      error: { message: string } | null;
+    }>;
   }> = [
     {
       type: 'profiles',
@@ -454,7 +510,10 @@ export async function runCloudSync(ownerId: string): Promise<{
 
   for (const tbl of tables) {
     const { data: rows, error } = await tbl.query;
-    if (error || !rows) continue;
+    if (error) {
+      return { status: 'failed', errorMessage: error.message };
+    }
+    if (!rows) continue;
     for (const row of rows) {
       const entityId = String(row.id ?? row.owner_id);
       if (protectedKeys.has(`${tbl.type}:${entityId}`)) continue;

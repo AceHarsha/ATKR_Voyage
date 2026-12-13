@@ -84,15 +84,15 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Never cache responses with Set-Cookie or private Cache-Control
+          // Only cache static public App Shell HTML; private data lives strictly in account-scoped IndexedDB
           const cacheControl = response.headers.get('cache-control') || '';
-          const hasSetCookie = response.headers.has('set-cookie');
+          const vary = (response.headers.get('vary') || '').toLowerCase();
           if (
             response.ok &&
             response.type === 'basic' &&
-            !hasSetCookie &&
             !cacheControl.includes('private') &&
-            !cacheControl.includes('no-store')
+            !cacheControl.includes('no-store') &&
+            !vary.includes('cookie')
           ) {
             const copy = response.clone();
             caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));

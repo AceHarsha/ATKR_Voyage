@@ -73,8 +73,29 @@ export default function AnalyticsPage() {
 
   if (!ready || !workspace || !report) {
     return (
-      <AppShell title="Analytics">
-        <div className="h-64 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+      <AppShell title="Progress Analytics" subtitle="Loading local telemetry…">
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-24 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+              />
+            ))}
+          </div>
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Computing Period Consistency &amp; Trends
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Reading daily task logs, focus sessions, and streak history from your local workspace in Asia/Kolkata timezone…
+            </p>
+          </section>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="h-72 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+            <div className="h-72 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+          </div>
+        </div>
       </AppShell>
     );
   }
@@ -133,7 +154,7 @@ export default function AnalyticsPage() {
                 onClick={() => setPeriod(opt.id)}
                 className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold ${
                   period === opt.id
-                    ? 'bg-[var(--color-primary)] text-white'
+                    ? 'bg-[var(--color-primary-solid)] text-white'
                     : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                 }`}
               >

@@ -16,6 +16,7 @@ import {
 import { AppShell } from '@/components/layout/AppShell';
 import { VoyagerMascot } from '@/components/companion/VoyagerMascot';
 import { TaskCard } from '@/components/tasks/TaskCard';
+import { SyncStatusBadge } from '@/components/ui/StatusBadge';
 import { useVoyage } from '@/components/providers/VoyageProvider';
 import {
   computeDailySummary,
@@ -30,8 +31,15 @@ import {
 export default function DashboardPage() {
   const {
     ready,
+    isGuest,
+    authUser,
+    isOnline,
+    syncStatus,
+    syncError,
+    lastSyncedAt,
     workspace,
     todayLocalDate,
+    syncNow,
     incrementTask,
     setTaskCount,
     toggleRequirement,
@@ -87,13 +95,32 @@ export default function DashboardPage() {
   if (!ready || !workspace || !data) {
     return (
       <AppShell title="Home" subtitle="Loading local workspace…">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="h-28 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-            />
-          ))}
+        <div className="space-y-6">
+          <section
+            aria-label="Loading daily overview"
+            className="grid gap-4 lg:grid-cols-3"
+          >
+            <div className="flex items-center gap-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-2">
+              <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border-4 border-[var(--border-subtle)]" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  Preparing Today&apos;s Core Mission
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  Loading your 9 ATKR Voyage daily tasks, streak consistency, and focus telemetry from local storage…
+                </p>
+              </div>
+            </div>
+            <div className="h-36 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+          </section>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-28 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+              />
+            ))}
+          </div>
         </div>
       </AppShell>
     );
@@ -125,7 +152,7 @@ export default function DashboardPage() {
       actions={
         <Link
           href="/tasks"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
         >
           <span>Full Checklist</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -439,6 +466,50 @@ export default function DashboardPage() {
               {activeFocus ? 'Resume Active Timer' : 'Open Focus Mode (25/5)'}
             </Link>
           </div>
+        </section>
+
+        {/* Cloud Sync Status Strip */}
+        <section
+          aria-label="Cloud synchronization status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <SyncStatusBadge
+              status={syncStatus}
+              isOnline={isOnline}
+              queuedCount={workspace.queuedCount}
+              isGuest={isGuest}
+              onSyncClick={() => void syncNow()}
+            />
+            <span className="text-[var(--text-secondary)]">
+              {isGuest
+                ? 'Local IndexedDB persistence active. Sign in anytime to sync across laptop & phone.'
+                : lastSyncedAt
+                  ? `Signed in (${authUser?.email ?? 'account'}) • Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}`
+                  : `Signed in (${authUser?.email ?? 'account'})`}
+            </span>
+            {syncError && (
+              <span className="font-medium text-[var(--color-danger)]">
+                {syncError}
+              </span>
+            )}
+          </div>
+          {isGuest ? (
+            <Link
+              href="/auth"
+              className="inline-flex min-h-[38px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--color-primary)]"
+            >
+              Connect Cloud Sync →
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void syncNow()}
+              className="inline-flex min-h-[38px] items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--color-primary)]"
+            >
+              {syncStatus === 'failed' ? 'Retry Sync' : 'Sync Now'}
+            </button>
+          )}
         </section>
       </div>
     </AppShell>

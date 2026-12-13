@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const VIEWPORTS = [320, 375, 390, 768, 1024, 1440];
+const VIEWPORTS = [320, 360, 375, 390, 412, 430, 768, 1024, 1440];
 
 test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
   test('new guest workflow: empty baseline -> complete all 9 tasks -> persistence -> undo -> optional task -> future edit', async ({
@@ -33,7 +33,7 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     // Programming: add 3 problems (target 2, overachievement retained)
     const progCard = page.getByTestId('task-card-programming');
     const progAdd = progCard.getByRole('button', {
-      name: 'Increase Programming Ability count',
+      name: 'Add 1 to Programming Ability',
     });
     await progAdd.click();
     await progAdd.click();
@@ -44,7 +44,7 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     // Mathematics: add 2 problems
     const mathAdd = page
       .getByTestId('task-card-mathematics')
-      .getByRole('button', { name: 'Increase Mathematical Ability count' });
+      .getByRole('button', { name: 'Add 1 to Mathematical Ability' });
     await mathAdd.click();
     await mathAdd.click();
 
@@ -58,7 +58,7 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     // Computation Structures: 2 problems + Real system explored
     const compCard = page.getByTestId('task-card-computation');
     const compAdd = compCard.getByRole('button', {
-      name: 'Increase Computation Structures count',
+      name: 'Add 1 to Computation Structures',
     });
     await compAdd.click();
     await compAdd.click();
@@ -79,25 +79,25 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     // FCC: 1 lesson
     await page
       .getByTestId('task-card-fcc')
-      .getByRole('button', { name: 'Increase FCC - freeCodeCamp count' })
+      .getByRole('button', { name: 'Add 1 to FCC - freeCodeCamp' })
       .click();
 
     // Quant: 4 questions
     const quantAdd = page
       .getByTestId('task-card-quant')
-      .getByRole('button', { name: 'Increase Quantitative Aptitude count' });
+      .getByRole('button', { name: 'Add 1 to Quantitative Aptitude' });
     for (let i = 0; i < 4; i += 1) await quantAdd.click();
 
     // VARC: 3 questions
     const varcAdd = page
       .getByTestId('task-card-varc')
-      .getByRole('button', { name: 'Increase VARC count' });
+      .getByRole('button', { name: 'Add 1 to VARC' });
     for (let i = 0; i < 3; i += 1) await varcAdd.click();
 
     // LRDI: 3 questions
     const lrdiAdd = page
       .getByTestId('task-card-lrdi')
-      .getByRole('button', { name: 'Increase LRDI count' });
+      .getByRole('button', { name: 'Add 1 to LRDI' });
     for (let i = 0; i < 3; i += 1) await lrdiAdd.click();
 
     await expect(page.getByText('9/9 Core (100%)')).toBeVisible();
@@ -138,7 +138,7 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     // Historical today card remains 3/2
     await expect(page.getByTestId('task-card-programming')).toContainText('3/2');
 
-    // Decrement LRDI and test Undo
+    // Decrement LRDI and test Undo + Redo
     await page
       .getByTestId('task-card-lrdi')
       .getByRole('button', { name: 'Decrease LRDI count' })
@@ -146,6 +146,15 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     await expect(page.getByText('8/9 Core')).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText('9/9 Core (100%)')).toBeVisible();
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(page.getByText('8/9 Core')).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('9/9 Core (100%)')).toBeVisible();
+
+    // Test confirmed Reset Day
+    await page.getByRole('button', { name: 'Reset Day' }).click();
+    await page.getByRole('button', { name: 'Confirm Reset' }).click();
+    await expect(page.getByText('0/9 Core (0%)')).toBeVisible();
 
     expect(errors).toEqual([]);
   });
@@ -234,6 +243,68 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
     ]);
     expect(icsDownload.suggestedFilename()).toBe('atkr-voyage-daily-reminder.ics');
 
+    // Test JSON Backup Import preview & duplicate handling
+    const jsonText = JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      profile: {
+        ownerId: 'guest-local',
+        displayName: 'Aarav',
+        timezone: 'Asia/Kolkata',
+        theme: 'dark',
+        trackingStartDate: '2026-03-01',
+        preferences: {
+          language: 'both',
+          difficulty: 'beginner',
+          reminderEnabled: false,
+          reminderTime: '20:00',
+          reduceMotion: false,
+          focusWorkMinutes: 25,
+          focusBreakMinutes: 5,
+        },
+        revision: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      taskTemplates: [],
+      dailyLogs: [],
+      focusSessions: [],
+      projects: [],
+      projectMilestones: [],
+      projectActivity: [],
+      communicationLogs: [],
+      resourceBookmarks: [],
+    });
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(jsonText, 'utf8'),
+    });
+    await expect(page.getByText(/Import Preview/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Merge (Keep Existing)' }).click();
+    await expect(page.getByText('Backup imported cleanly.')).toBeVisible();
+
+    // Open redirect protection on /auth/callback
+    const callbackRes = await page.request.get(
+      '/auth/callback?next=//evil.example',
+      { maxRedirects: 0 }
+    );
+    const location = callbackRes.headers()['location'] ?? '';
+    expect(location).not.toContain('evil.example');
+
+    const backslashCallbackRes = await page.request.get(
+      '/auth/callback?next=/\\evil.example',
+      { maxRedirects: 0 }
+    );
+    expect(backslashCallbackRes.headers()['location'] ?? '').not.toContain(
+      'evil.example'
+    );
+
+    const healthRes = await page.request.get('/api/health');
+    expect(healthRes.status()).toBe(200);
+    const healthJson = await healthRes.json();
+    expect(healthJson.ok).toBe(true);
+
     expect(errors).toEqual([]);
   });
 
@@ -285,6 +356,9 @@ test.describe('ATKR Voyage End-to-End Acceptance Suite', () => {
         '/resources',
         '/analytics',
         '/calendar',
+        '/projects',
+        '/communication',
+        '/focus',
         '/settings',
       ]) {
         await page.goto(route);

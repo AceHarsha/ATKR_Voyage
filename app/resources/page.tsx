@@ -246,7 +246,7 @@ function ResourcesContent() {
         <button
           type="button"
           onClick={() => setShowAddBookmark(true)}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
           Add Custom Link
@@ -346,7 +346,7 @@ function ResourcesContent() {
                     href={recommendation.resource.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                   >
                     Open Platform
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -429,7 +429,7 @@ function ResourcesContent() {
                 />
                 <button
                   type="submit"
-                  className="min-h-[42px] rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                  className="min-h-[42px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   Save Outcome
                 </button>
@@ -495,7 +495,7 @@ function ResourcesContent() {
               onClick={() => setCategoryFilter('all')}
               className={`min-h-[38px] rounded-xl px-3 text-xs font-medium ${
                 categoryFilter === 'all'
-                  ? 'bg-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-solid)] text-white'
                   : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}
             >
@@ -506,7 +506,7 @@ function ResourcesContent() {
               onClick={() => setCategoryFilter('favorites')}
               className={`min-h-[38px] rounded-xl px-3 text-xs font-medium ${
                 categoryFilter === 'favorites'
-                  ? 'bg-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-solid)] text-white'
                   : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}
             >
@@ -519,7 +519,7 @@ function ResourcesContent() {
                 onClick={() => setCategoryFilter(cat)}
                 className={`min-h-[38px] rounded-xl px-3 text-xs font-medium ${
                   categoryFilter === cat
-                    ? 'bg-[var(--color-primary)] text-white'
+                    ? 'bg-[var(--color-primary-solid)] text-white'
                     : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -633,7 +633,7 @@ function ResourcesContent() {
                               });
                               setEditingNoteId(null);
                             }}
-                            className="min-h-[36px] rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-white"
+                            className="min-h-[36px] rounded-lg bg-[var(--color-primary-solid)] px-3 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                           >
                             Save Note
                           </button>
@@ -813,7 +813,7 @@ function ResourcesContent() {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Save Resource
               </button>

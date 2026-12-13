@@ -11,55 +11,79 @@ import {
 } from 'lucide-react';
 import type { SyncStatus } from '@/lib/types';
 
+export function formatSyncStatusLabel({
+  status,
+  isOnline,
+  queuedCount,
+  isGuest = true,
+}: {
+  status: SyncStatus;
+  isOnline: boolean;
+  queuedCount: number;
+  isGuest?: boolean;
+}): string {
+  if (isGuest || status === 'local') {
+    return isOnline ? 'Guest mode' : 'Offline - changes saved locally';
+  }
+  if (!isOnline || status === 'offline_pending') {
+    return `Offline - changes saved locally${queuedCount > 0 ? ` (${queuedCount})` : ''}`;
+  }
+  if (status === 'connecting') return 'Connecting';
+  if (status === 'syncing') return 'Syncing';
+  if (status === 'synced') return 'All changes synced';
+  if (status === 'conflict') return 'Conflict detected';
+  if (status === 'failed') return 'Sync failed';
+  return 'Guest mode';
+}
+
 export function SyncStatusBadge({
   status,
   isOnline,
   queuedCount,
+  isGuest = true,
   onSyncClick,
 }: {
   status: SyncStatus;
   isOnline: boolean;
   queuedCount: number;
+  isGuest?: boolean;
   onSyncClick?: () => void;
 }) {
   const effectiveStatus: SyncStatus =
-    status === 'local' && !isOnline ? 'local' : status;
+    isGuest || status === 'local' ? 'local' : status;
 
-  let label = 'Saved locally';
+  const label = formatSyncStatusLabel({
+    status: effectiveStatus,
+    isOnline,
+    queuedCount,
+    isGuest,
+  });
+
   let classes =
     'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]';
   let icon = <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />;
 
   if (!isOnline && effectiveStatus !== 'local') {
-    label =
-      queuedCount > 0
-        ? `Offline - changes pending (${queuedCount})`
-        : 'Offline - local cache';
     classes =
       'border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 text-[var(--color-warning)]';
     icon = <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />;
-  } else if (effectiveStatus === 'syncing') {
-    label = 'Syncing';
+  } else if (effectiveStatus === 'connecting' || effectiveStatus === 'syncing') {
     classes =
       'border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 text-[var(--color-primary)]';
     icon = <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />;
   } else if (effectiveStatus === 'synced') {
-    label = 'Synced';
     classes =
       'border-[var(--color-success)]/40 bg-[var(--color-success)]/10 text-[var(--color-success)]';
     icon = <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />;
   } else if (effectiveStatus === 'offline_pending') {
-    label = `Offline - changes pending${queuedCount > 0 ? ` (${queuedCount})` : ''}`;
     classes =
       'border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 text-[var(--color-warning)]';
     icon = <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />;
   } else if (effectiveStatus === 'conflict') {
-    label = 'Conflict - review required';
     classes =
       'border-[var(--color-danger)]/50 bg-[var(--color-danger)]/10 text-[var(--color-danger)]';
     icon = <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />;
   } else if (effectiveStatus === 'failed') {
-    label = 'Sync failed - retry';
     classes =
       'border-[var(--color-danger)]/50 bg-[var(--color-danger)]/10 text-[var(--color-danger)]';
     icon = <Cloud className="h-3.5 w-3.5" aria-hidden="true" />;
@@ -73,7 +97,7 @@ export function SyncStatusBadge({
       title={label}
     >
       {icon}
-      <span className="truncate max-w-[190px]">{label}</span>
+      <span className="truncate max-w-[220px]">{label}</span>
     </button>
   );
 }

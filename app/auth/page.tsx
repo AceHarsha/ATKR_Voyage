@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Cloud, HardDrive, Mail } from 'lucide-react';
 import { useVoyage } from '@/components/providers/VoyageProvider';
 import { createClient } from '@/lib/supabase/client';
+import { getSupabaseConfigIssue } from '@/lib/supabase/config';
 import { markGuestInitialized } from '@/lib/storage/repository';
 
 function AuthContent() {
@@ -30,7 +31,13 @@ function AuthContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const supabase = createClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setErrorMsg(
+        getSupabaseConfigIssue() ??
+          'Supabase cloud authentication is not configured in this environment.'
+      );
+      return;
+    }
     setBusy(true);
     setErrorMsg(null);
     setInfoMsg(null);
@@ -81,7 +88,13 @@ function AuthContent() {
 
   const handleGoogleOAuth = async () => {
     const supabase = createClient();
-    if (!supabase) return;
+    if (!supabase) {
+      setErrorMsg(
+        getSupabaseConfigIssue() ??
+          'Supabase cloud authentication is not configured in this environment.'
+      );
+      return;
+    }
     setBusy(true);
     setErrorMsg(null);
     const { error } = await supabase.auth.signInWithOAuth({
@@ -91,7 +104,12 @@ function AuthContent() {
       },
     });
     if (error) {
-      setErrorMsg(error.message);
+      const msg = error.message || '';
+      setErrorMsg(
+        /unsupported provider|not enabled/i.test(msg)
+          ? 'Google OAuth is not enabled in this Supabase project yet. Sign in with email & password below or enable Google under Supabase Auth -> Providers.'
+          : msg
+      );
       setBusy(false);
     }
   };
@@ -128,7 +146,7 @@ function AuthContent() {
               <p className="font-medium">Signed in as {authUser.email}</p>
               <Link
                 href="/dashboard"
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--color-primary)] text-xs font-semibold text-white"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--color-primary-solid)] text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Continue to Dashboard
               </Link>
@@ -148,14 +166,19 @@ function AuthContent() {
                 <div className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 text-xs text-[var(--text-secondary)]">
                   <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                     <Cloud className="h-4 w-4 text-[var(--color-warning)]" />
-                    Cloud sync not configured on this environment
+                    {getSupabaseConfigIssue()
+                      ? 'Supabase configuration error'
+                      : 'Cloud sync not configured on this environment'}
                   </div>
                   <p className="mt-1.5">
-                    Set{' '}
-                    <code>NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
-                    <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in{' '}
-                    <code>.env.local</code> or Vercel Environment Variables to
-                    enable Supabase authentication and multi-device sync.
+                    {getSupabaseConfigIssue() ?? (
+                      <>
+                        Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
+                        <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in{' '}
+                        <code>.env.local</code> or Vercel Environment Variables
+                        to enable Supabase authentication and multi-device sync.
+                      </>
+                    )}
                   </p>
                 </div>
               ) : (
@@ -180,7 +203,7 @@ function AuthContent() {
                         }}
                         className={`min-h-[38px] flex-1 rounded-xl text-xs font-semibold ${
                           mode === t.id
-                            ? 'bg-[var(--color-primary)] text-white'
+                            ? 'bg-[var(--color-primary-solid)] text-white'
                             : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                         }`}
                       >
@@ -241,7 +264,7 @@ function AuthContent() {
                     <button
                       type="submit"
                       disabled={busy}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white disabled:opacity-50"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-primary-solid)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)] disabled:opacity-50"
                     >
                       <Mail className="h-4 w-4" />
                       {mode === 'signin'

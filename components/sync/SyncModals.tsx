@@ -121,7 +121,7 @@ export function SyncModals() {
                   await runGuestMigration('merge_keep_cloud', clearGuestAfter);
                   setMigrationBusy(false);
                 }}
-                className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+                className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-primary-solid)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-solid-hover)] disabled:opacity-50"
               >
                 Import (keep existing cloud on overlap)
               </button>
@@ -164,7 +164,7 @@ export function SyncModals() {
           <button
             type="button"
             onClick={() => setConflictOpen(true)}
-            className="min-h-[40px] rounded-xl bg-[var(--color-danger)] px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[40px] rounded-xl bg-[var(--color-danger-solid)] px-3 py-1.5 text-xs font-semibold text-white"
           >
             Review Conflict
           </button>
@@ -231,7 +231,7 @@ export function SyncModals() {
                   });
                   if (conflicts.length <= 1) setConflictOpen(false);
                 }}
-                className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white"
+                className="min-h-[44px] flex-1 rounded-xl bg-[var(--color-primary-solid)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Keep This Device
               </button>

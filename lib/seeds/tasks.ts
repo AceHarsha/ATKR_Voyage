@@ -192,13 +192,37 @@ export const DEFAULT_TIME_BUDGET_MINUTES = 195;
 export const PROJECTION_30_DAY_PROBLEMS = DEFAULT_PROBLEM_TARGET * 30; // 480
 export const PROJECTION_365_DAY_PROBLEMS = DEFAULT_PROBLEM_TARGET * 365; // 5840
 
+export function deterministicUuid(seed: string): string {
+  const fnv = (str: string, init: number) => {
+    let h = init >>> 0;
+    for (let i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+  };
+  const p1 = fnv(`${seed}:1`, 2166136261);
+  const p2 = fnv(`${seed}:2`, 2654435761);
+  const p3 = fnv(`${seed}:3`, 3242174899);
+  const p4 = fnv(`${seed}:4`, 3735928559);
+  const hex = `${p1}${p2}${p3}${p4}`;
+  // Format as valid RFC 4122 v4 UUID: 8-4-4-4-12
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `4${hex.slice(13, 16)}`,
+    `8${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join('-');
+}
+
 export function createSeedTaskTemplates(
   ownerId: string,
   effectiveFrom: string,
   nowIso: string = new Date().toISOString()
 ): TaskTemplate[] {
   return DEFAULT_TASKS.map((task, idx) => ({
-    id: `${ownerId}__tpl__${task.id}__v1`,
+    id: deterministicUuid(`${ownerId}:tpl:${task.id}:v1`),
     ownerId,
     stableTaskKey: task.id,
     category: task.id as TaskCategory,

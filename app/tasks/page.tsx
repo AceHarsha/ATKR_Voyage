@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Redo2,
   RotateCcw,
   Undo2,
   X,
@@ -30,11 +31,13 @@ export default function TasksPage() {
     workspace,
     todayLocalDate,
     undoStack,
+    redoStack,
     incrementTask,
     setTaskCount,
     toggleRequirement,
     updateTaskMeta,
     undoLastTaskAction,
+    redoLastTaskAction,
     resetDay,
     editFutureTarget,
     addOptionalTask,
@@ -162,8 +165,17 @@ export default function TasksPage() {
           </button>
           <button
             type="button"
+            disabled={redoStack.length === 0}
+            onClick={() => void redoLastTaskAction()}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+            <span>Redo</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAddOptional(true)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add Task</span>
@@ -261,7 +273,7 @@ export default function TasksPage() {
                   onClick={() => setFilter(f)}
                   className={`min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-medium capitalize ${
                     filter === f
-                      ? 'bg-[var(--color-primary)] text-white'
+                      ? 'bg-[var(--color-primary-solid)] text-white'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -505,7 +517,7 @@ export default function TasksPage() {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Create Optional Task
               </button>
@@ -610,7 +622,7 @@ export default function TasksPage() {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Schedule Target Change
               </button>
@@ -649,7 +661,7 @@ export default function TasksPage() {
                   await resetDay(activeDate);
                   setConfirmResetOpen(false);
                 }}
-                className="min-h-[44px] rounded-xl bg-[var(--color-danger)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-danger-solid)] px-4 text-sm font-semibold text-white"
               >
                 Confirm Reset
               </button>

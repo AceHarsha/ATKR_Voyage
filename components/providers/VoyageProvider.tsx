@@ -82,6 +82,7 @@ interface VoyageContextValue {
   syncError: string | null;
   lastSyncedAt: string | null;
   undoStack: UndoEntry[];
+  redoStack: UndoEntry[];
   liveAnnouncement: string;
   swUpdateAvailable: boolean;
   canInstallPwa: boolean;
@@ -107,6 +108,7 @@ interface VoyageContextValue {
     evidenceUrl: string | null
   ) => Promise<void>;
   undoLastTaskAction: () => Promise<void>;
+  redoLastTaskAction: () => Promise<void>;
   resetDay: (localDate: string) => Promise<void>;
   editFutureTarget: (params: {
     stableTaskKey: string;
@@ -200,6 +202,7 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<UndoEntry[]>([]);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [todayLocalDate, setTodayLocalDate] = useState<string>('');
   const [clockHHmm, setClockHHmm] = useState<string>('00:00');
@@ -214,6 +217,8 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
   const [guestMigration, setGuestMigration] =
     useState<GuestMigrationPreview | null>(null);
   const syncLockRef = useRef(false);
+  const syncPendingAgainRef = useRef(false);
+  const authOwnerIdRef = useRef<string | null>(null);
 
   const ownerId = authUser?.id ?? GUEST_OWNER_ID;
   const isGuest = ownerId === GUEST_OWNER_ID;
@@ -242,23 +247,37 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
       setSyncStatus('local');
       return;
     }
-    if (syncLockRef.current) return;
+    if (syncLockRef.current) {
+      syncPendingAgainRef.current = true;
+      return;
+    }
     syncLockRef.current = true;
-    setSyncStatus('syncing');
+    setSyncStatus((prev) => (prev === 'local' ? 'connecting' : 'syncing'));
     setSyncError(null);
     try {
-      const res = await runCloudSync(ownerId);
-      setSyncStatus(res.status);
-      setSyncError(res.errorMessage ?? null);
-      if (res.status === 'synced') {
-        setLastSyncedAt(new Date().toISOString());
-      }
-      await refreshWorkspace();
+      do {
+        syncPendingAgainRef.current = false;
+        const res = await runCloudSync(ownerId);
+        setSyncStatus(res.status);
+        setSyncError(res.errorMessage ?? null);
+        if (res.status === 'synced') {
+          setLastSyncedAt(new Date().toISOString());
+        }
+        await refreshWorkspace();
+      } while (syncPendingAgainRef.current);
     } catch (err) {
-      setSyncStatus('failed');
-      setSyncError(err instanceof Error ? err.message : 'Sync failed');
+      const msg =
+        err instanceof Error ? err.message : 'Unable to reach Supabase sync endpoint.';
+      const isNetwork = /fetch|network|timeout|abort/i.test(msg);
+      setSyncStatus(isNetwork ? 'offline_pending' : 'failed');
+      setSyncError(
+        isNetwork
+          ? 'Offline or unstable network. Changes remain saved locally and will retry automatically.'
+          : msg
+      );
     } finally {
       syncLockRef.current = false;
+      syncPendingAgainRef.current = false;
     }
   }, [ownerId, refreshWorkspace, supabaseConfigured]);
 
@@ -285,9 +304,27 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (supabase) {
-        const { data } = await supabase.auth.getUser();
-        if (active && data.user) {
-          setAuthUser({ id: data.user.id, email: data.user.email ?? null });
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data.session?.user;
+        if (active && sessionUser) {
+          authOwnerIdRef.current = sessionUser.id;
+          setAuthUser({ id: sessionUser.id, email: sessionUser.email ?? null });
+          void supabase.auth.getUser().then(({ data: verified, error }) => {
+            if (!active) return;
+            if (error || !verified.user) {
+              const msg = error?.message || '';
+              const isNetwork = /fetch|network|timeout|abort/i.test(msg);
+              if (isNetwork) return;
+              authOwnerIdRef.current = null;
+              setAuthUser(null);
+            } else {
+              authOwnerIdRef.current = verified.user.id;
+              setAuthUser({
+                id: verified.user.id,
+                email: verified.user.email ?? null,
+              });
+            }
+          });
         }
       }
       if (active) {
@@ -303,6 +340,20 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
         data: { subscription },
       } = supabase.auth.onAuthStateChange((_event, session) => {
         if (!active) return;
+        const nextId = session?.user?.id ?? null;
+        if (authOwnerIdRef.current !== nextId) {
+          authOwnerIdRef.current = nextId;
+          setUndoStack([]);
+          setRedoStack([]);
+          setSyncError(null);
+          setLastSyncedAt(null);
+          if (!nextId) {
+            setGuestMigration(null);
+            setSyncStatus('local');
+          } else {
+            setSyncStatus('connecting');
+          }
+        }
         if (session?.user) {
           setAuthUser({
             id: session.user.id,
@@ -310,7 +361,6 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
           });
         } else {
           setAuthUser(null);
-          setGuestMigration(null);
         }
       });
       return () => {
@@ -510,6 +560,7 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
 
   const pushUndo = useCallback(
     (label: string, previousLog: DailyLog | null, localDate: string, taskKey: string) => {
+      setRedoStack([]);
       setUndoStack((prev) => [
         {
           id: `${Date.now()}-${Math.random()}`,
@@ -637,15 +688,51 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
     const [latest, ...rest] = undoStack;
     if (!latest) return;
     setUndoStack(rest);
-    await restoreDailyLogSnapshot(
+    const displacedLog = await restoreDailyLogSnapshot(
       ownerId,
       latest.localDate,
       latest.taskKey,
       latest.previousLog
     );
+    setRedoStack((prev) => [
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        label: latest.label,
+        previousLog: displacedLog,
+        localDate: latest.localDate,
+        taskKey: latest.taskKey,
+        createdAt: Date.now(),
+      },
+      ...prev.slice(0, 14),
+    ]);
     announce(`Undid action: ${latest.label}.`);
     await afterWrite();
   }, [undoStack, ownerId, announce, afterWrite]);
+
+  const redoLastTaskAction = useCallback(async () => {
+    const [latest, ...rest] = redoStack;
+    if (!latest) return;
+    setRedoStack(rest);
+    const displacedLog = await restoreDailyLogSnapshot(
+      ownerId,
+      latest.localDate,
+      latest.taskKey,
+      latest.previousLog
+    );
+    setUndoStack((prev) => [
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        label: latest.label,
+        previousLog: displacedLog,
+        localDate: latest.localDate,
+        taskKey: latest.taskKey,
+        createdAt: Date.now(),
+      },
+      ...prev.slice(0, 14),
+    ]);
+    announce(`Redid action: ${latest.label}.`);
+    await afterWrite();
+  }, [redoStack, ownerId, announce, afterWrite]);
 
   const resetDay = useCallback(
     async (localDate: string) => {
@@ -903,7 +990,12 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut();
       }
       await clearOwnerLocalData(ownerId);
+      authOwnerIdRef.current = null;
       setAuthUser(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSyncError(null);
+      setLastSyncedAt(null);
       setGuestMigration(null);
       setSyncStatus('local');
       announce('Signed out and cleared account-private local cache.');
@@ -925,6 +1017,7 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
     syncError,
     lastSyncedAt,
     undoStack,
+    redoStack,
     liveAnnouncement,
     swUpdateAvailable,
     canInstallPwa: Boolean(installPrompt),
@@ -941,6 +1034,7 @@ export function VoyageProvider({ children }: { children: React.ReactNode }) {
     toggleRequirement,
     updateTaskMeta,
     undoLastTaskAction,
+    redoLastTaskAction,
     resetDay,
     editFutureTarget,
     addOptionalTask,

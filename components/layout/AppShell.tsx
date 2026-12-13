@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -22,7 +23,11 @@ import {
 } from 'lucide-react';
 import { useVoyage } from '@/components/providers/VoyageProvider';
 import { SyncStatusBadge } from '@/components/ui/StatusBadge';
-import { SyncModals } from '@/components/sync/SyncModals';
+
+const SyncModals = dynamic(
+  () => import('@/components/sync/SyncModals').then((m) => m.SyncModals),
+  { ssr: false }
+);
 
 const PRIMARY_NAV = [
   { href: '/dashboard', label: 'Home', icon: Home },
@@ -85,7 +90,7 @@ export function AppShell({
     <div className="min-h-dvh flex bg-[var(--bg-background)] text-[var(--text-primary)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-primary)] focus:px-4 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--color-primary-solid)] focus:px-4 focus:py-2 focus:text-white"
       >
         Skip to main content
       </a>
@@ -219,6 +224,7 @@ export function AppShell({
                   status={syncStatus}
                   isOnline={isOnline}
                   queuedCount={queuedCount}
+                  isGuest={isGuest}
                   onSyncClick={() => void syncNow()}
                 />
               </div>
@@ -246,6 +252,7 @@ export function AppShell({
                   status={syncStatus}
                   isOnline={isOnline}
                   queuedCount={queuedCount}
+                  isGuest={isGuest}
                   onSyncClick={() => void syncNow()}
                 />
                 {isGuest && (
@@ -300,7 +307,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={applySwUpdate}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Update now
@@ -320,7 +327,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <Link
                   href="/tasks"
-                  className="inline-flex min-h-[36px] items-center rounded-xl bg-[var(--color-primary)] px-3 py-1 text-xs font-semibold text-white"
+                  className="inline-flex min-h-[36px] items-center rounded-xl bg-[var(--color-primary-solid)] px-3 py-1 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   Open Tasks
                 </Link>

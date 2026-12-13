@@ -21,7 +21,7 @@ ATKR Voyage is a local-first, installable Progressive Web App (PWA) built with N
 - **Voyager Companion:** Deterministic SVG robot companion reflecting daily completion score and gently encouraging recovery after missed days, with a reduced-motion toggle.
 - **Learning Modules:**
   - **Home (`/dashboard`):** Progress ring, Voyager mascot, streaks, cumulative solved problems, 9 task cards, weekly calendar strip, and sync status.
-  - **Daily Mission (`/tasks`):** Grouped tasks, date navigation (no future completions), filters, notes & evidence URLs, undo history, confirmed day reset, optional custom tasks, and prospective future target editor.
+  - **Daily Mission (`/tasks`):** Grouped tasks, date navigation (no future completions), filters, notes & evidence URLs, undo/redo history, confirmed day reset, optional custom tasks, and prospective future target editor.
   - **Resource Hub (`/resources`):** Curated external platforms across all categories + exam sources, search, difficulty/favorite filters, custom bookmarks, personal notes, deterministic daily topic rotation, and practice outcome log. Opening external links never auto-completes tasks.
   - **Progress Analytics (`/analytics`):** 7-day / 30-day / month / year filters, lazy-loaded Recharts charts, category breakdown, 6 milestones, CSV export (spreadsheet formula-injection escaped), and JSON export.
   - **Consistency Calendar (`/calendar`):** Monday-first month grid, 16-week contribution heatmap with 6 bands, and clickable day history editor.
@@ -55,14 +55,17 @@ ATKR Voyage is a local-first, installable Progressive Web App (PWA) built with N
 ## Database & Cloud Sync Setup (Supabase)
 
 1. Create a free Supabase project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** in your Supabase project and execute the full migration file:
-   [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql)
-   This creates all 10 tables (`profiles`, `task_templates`, `daily_logs`, `focus_sessions`, `projects`, `project_milestones`, `project_activity`, `communication_logs`, `resource_bookmarks`, `sync_mutations`), composite foreign keys, version non-overlap triggers, strict Row Level Security (`TO authenticated` + `(SELECT auth.uid()) = owner_id`), and the `SECURITY INVOKER` `apply_sync_mutation` + `delete_my_cloud_data` RPCs.
+2. Open the **SQL Editor** in your Supabase project (or apply via Supabase migrations) and run all migrations in order:
+   - [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql) — creates all 10 tables (`profiles`, `task_templates`, `daily_logs`, `focus_sessions`, `projects`, `project_milestones`, `project_activity`, `communication_logs`, `resource_bookmarks`, `sync_mutations`), composite foreign keys, version non-overlap triggers, strict Row Level Security (`TO authenticated` + `(SELECT auth.uid()) = owner_id`), and the `SECURITY INVOKER` `apply_sync_mutation` + `delete_my_cloud_data` RPCs.
+   - [`supabase/migrations/0002_covering_fk_indexes.sql`](supabase/migrations/0002_covering_fk_indexes.sql) — adds covering indexes for composite foreign keys on `daily_logs`, `project_milestones`, and `project_activity`.
+   - [`supabase/migrations/0003_restrict_rpc_execute_privileges.sql`](supabase/migrations/0003_restrict_rpc_execute_privileges.sql) — revokes default `PUBLIC`/`anon` `EXECUTE` privileges on `apply_sync_mutation` and `delete_my_cloud_data`, restricting execution strictly to `authenticated`.
 3. In **Supabase Authentication -> Providers**, enable **Email** (and optionally **Google OAuth**).
 4. In **Supabase Authentication -> URL Configuration**, add your redirect URLs:
    - `http://localhost:3000/auth/callback`
+   - `http://localhost:3000/auth/update-password`
    - `https://<your-vercel-domain>/auth/callback`
-5. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL` in `.env.local` (never commit `.env.local` or any service role key).
+   - `https://<your-vercel-domain>/auth/update-password`
+5. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL` (`http://localhost:3000` locally, `https://<your-vercel-domain>` in Vercel **Production** environment only so Preview deployments stay isolated from production data; never commit `.env.local` or any service role key).
 
 ---
 
@@ -130,7 +133,9 @@ ATKR Voyage is a local-first, installable Progressive Web App (PWA) built with N
 
 ## Notes, Verification Observations & Known Limitations
 
-- **External Resource Link Check:** During development, 37 of 40 unique seeded URLs returned `HTTP 200` directly. `https://leetcode.com/problemset/` and `https://gateoverflow.in/` returned `HTTP 403` to automated `fetch` probes (anti-bot protection on programmatic clients; accessible in standard browsers), and `https://tutorial.math.lamar.edu/` returned a connection error during the automated probe. All links remain optional external references.
+- **Phase 06–07 Audits & Deployment Guides:** See [`PRODUCTION_AUDIT.md`](PRODUCTION_AUDIT.md), [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md), [`SUPABASE_INTEGRATION_REPORT.md`](SUPABASE_INTEGRATION_REPORT.md), and [`VERCEL_DEPLOYMENT_CHECKLIST.md`](VERCEL_DEPLOYMENT_CHECKLIST.md) for security, performance, RLS, sync, and Vercel setup details.
+- **Content Security Policy Trade-off:** Static CSP headers are configured across all routes in `next.config.ts` (`'unsafe-inline'` retained in `script-src` so Next.js `16.5.1` `cacheComponents` offline App Shells stay statically pre-rendered rather than forcing dynamic SSR nonces).
+- **External Resource Link Check:** `37` of `40` unique seeded URLs returned `HTTP 200` to automated `fetch`; `https://tutorial.math.lamar.edu/` returned `HTTP 200` (`Paul's Online Notes`) in Playwright Chromium + `curl`; `https://leetcode.com/problemset/` and `https://gateoverflow.in/` returned `HTTP 403` to automated clients due to anti-bot protection (accessible in normal browsers). All 40 URLs remain active references.
 - **Notifications:** Study reminders provide an in-app banner while open and a downloadable recurring `.ics` calendar file in your chosen timezone. Background Web Push notifications are currently unconfigured (no VAPID keys or push scheduler included) and are clearly disclosed as unavailable in Settings.
 - **Companion Scope:** Voyager is an in-app dashboard companion, not a native Android or iOS home-screen widget.
-- **Physical Device Verification:** Responsive layouts (`320px` through `1440px`), offline service worker caching, and PWA manifest/icons were verified in automated headless Chromium; physical iOS Safari and Android Chrome installation should be confirmed after Vercel HTTPS deployment.
+- **Cloud Sync & Physical Device Verification:** Guest mode, responsive layouts (`320px` through `1440px`), offline service worker caching, and PWA manifest/icons are verified in automated headless Chromium; live multi-account Supabase RLS isolation (`tests/integration/rls-check.mjs`), cross-device cloud sync, and physical iOS Safari / Android Chrome installation remain pending live Supabase test accounts and post-deployment device testing.

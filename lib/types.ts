@@ -29,6 +29,7 @@ export type ThemeMode = 'dark' | 'light' | 'system';
 export type LanguagePreference = 'java' | 'python' | 'both';
 export type SyncStatus =
   | 'local'
+  | 'connecting'
   | 'syncing'
   | 'synced'
   | 'offline_pending'

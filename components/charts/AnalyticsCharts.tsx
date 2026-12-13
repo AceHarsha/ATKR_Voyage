@@ -45,9 +45,9 @@ export function AnalyticsCharts({
     <div className="grid gap-4 lg:grid-cols-2">
       {/* Completion Score Line Chart */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           Daily Consistency Score (%)
-        </h3>
+        </h2>
         <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
           Strict core completion score per active day in selected period
         </p>
@@ -101,9 +101,9 @@ export function AnalyticsCharts({
 
       {/* Actual Problems Solved by Category */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
           Actual Problems Solved by Category
-        </h3>
+        </h2>
         <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
           Includes overachievement across the 6 problem-solving categories
         </p>

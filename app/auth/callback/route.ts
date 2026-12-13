@@ -4,7 +4,12 @@ import { createClient } from '@/lib/supabase/server';
 function getSafeRedirectPath(rawNext: string | null): string {
   if (!rawNext) return '/dashboard';
   // Allow only relative same-origin paths starting with single '/'
-  if (!rawNext.startsWith('/') || rawNext.startsWith('//')) {
+  if (
+    !rawNext.startsWith('/') ||
+    rawNext.startsWith('//') ||
+    rawNext.startsWith('/\\') ||
+    rawNext.includes('://')
+  ) {
     return '/dashboard';
   }
   return rawNext;

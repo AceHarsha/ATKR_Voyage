@@ -86,8 +86,14 @@ function makeAllNineCompletedLogs(
 }
 
 describe('ATKR Voyage Task Engine & Date Rules', () => {
-  it('preserves exact default problem targets (16), time budget (195m), and projections', () => {
+  it('preserves exact default problem targets (16), time budget (195m), projections, and valid UUID template IDs', () => {
     const templates = createSeedTaskTemplates(OWNER, START);
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    for (const tpl of templates) {
+      expect(tpl.id).toMatch(uuidRegex);
+    }
+
     const summary = computeDailySummary({
       localDate: START,
       templates,
@@ -160,6 +166,14 @@ describe('ATKR Voyage Task Engine & Date Rules', () => {
     const utcMoment = new Date('2026-03-31T18:45:00Z');
     expect(getLocalDateString(utcMoment, 'UTC')).toBe('2026-03-31');
     expect(getLocalDateString(utcMoment, 'Asia/Kolkata')).toBe('2026-04-01');
+
+    // Year boundary in IST: 2025-12-31 18:35 UTC = 2026-01-01 00:05 IST
+    expect(
+      getLocalDateString(new Date('2025-12-31T18:35:00Z'), 'Asia/Kolkata')
+    ).toBe('2026-01-01');
+    expect(
+      getLocalDateString(new Date('2025-12-31T18:25:00Z'), 'Asia/Kolkata')
+    ).toBe('2025-12-31');
 
     // Leap year February 2024 has 29 days; 2026 has 28 days
     const feb2024 = getMonthDays(2024, 2);

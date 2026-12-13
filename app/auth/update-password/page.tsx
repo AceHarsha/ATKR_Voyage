@@ -52,7 +52,7 @@ export default function UpdatePasswordPage() {
         {status && <p className="text-xs text-[var(--color-success)]">{status}</p>}
         <button
           type="submit"
-          className="min-h-[44px] w-full rounded-xl bg-[var(--color-primary)] text-sm font-semibold text-white"
+          className="min-h-[44px] w-full rounded-xl bg-[var(--color-primary-solid)] text-sm font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
         >
           Update Password
         </button>

@@ -351,7 +351,7 @@ export default function CommunicationLabPage() {
             <div className="flex items-center gap-3">
               <button
                 type="submit"
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-5 text-xs font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-5 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
               >
                 Save Practice Log
               </button>
@@ -383,7 +383,7 @@ export default function CommunicationLabPage() {
                 }}
                 className={`min-h-[38px] flex-1 rounded-xl text-xs font-medium ${
                   durationSec === sec
-                    ? 'bg-[var(--color-primary)] text-white'
+                    ? 'bg-[var(--color-primary-solid)] text-white'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -401,7 +401,7 @@ export default function CommunicationLabPage() {
             <button
               type="button"
               onClick={() => setTimerRunning((r) => !r)}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--color-primary-solid)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
             >
               {timerRunning ? (
                 <>

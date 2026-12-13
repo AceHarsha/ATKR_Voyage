@@ -17,7 +17,9 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { useVoyage } from '@/components/providers/VoyageProvider';
+import { formatSyncStatusLabel } from '@/components/ui/StatusBadge';
 import { getTimezonesList } from '@/lib/dates';
+import { getSupabaseConfigIssue } from '@/lib/supabase/config';
 import {
   applyBackupImport,
   type BackupImportPreview,
@@ -84,6 +86,7 @@ export default function SettingsPage() {
     supabaseConfigured,
     workspace,
     todayLocalDate,
+    isOnline,
     syncStatus,
     syncError,
     lastSyncedAt,
@@ -342,7 +345,7 @@ export default function SettingsPage() {
           <div className="flex items-center gap-3 pt-2">
             <button
               type="submit"
-              className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-5 text-xs font-semibold text-white"
+              className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-5 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
             >
               Save Preferences
             </button>
@@ -425,7 +428,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void triggerPwaInstall()}
-                  className="min-h-[40px] rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
+                  className="min-h-[40px] rounded-xl bg-[var(--color-primary-solid)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   Install App
                 </button>
@@ -533,7 +536,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void handleApplyImport('merge_keep_existing')}
-                  className="min-h-[40px] rounded-xl bg-[var(--color-primary)] px-3 font-semibold text-white"
+                  className="min-h-[40px] rounded-xl bg-[var(--color-primary-solid)] px-3 font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
                 >
                   Merge (Keep Existing)
                 </button>
@@ -573,18 +576,25 @@ export default function SettingsPage() {
           </div>
 
           {isGuest ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-[var(--text-secondary)]">
-                {supabaseConfigured
-                  ? 'Currently using local Guest Mode. Sign in to enable multi-device cloud sync.'
-                  : 'Currently using local Guest Mode. Configure Supabase environment variables to enable optional cloud sync.'}
-              </p>
-              <Link
-                href="/auth"
-                className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--color-primary)] px-4 text-xs font-semibold text-white"
-              >
-                {supabaseConfigured ? 'Sign In / Create Account' : 'View Auth Setup'}
-              </Link>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {supabaseConfigured
+                    ? 'Status: Guest mode — Local IndexedDB active. Sign in to enable multi-device cloud sync.'
+                    : 'Status: Guest mode — Configure Supabase environment variables to enable optional cloud sync.'}
+                </p>
+                <Link
+                  href="/auth"
+                  className="inline-flex min-h-[44px] items-center rounded-xl bg-[var(--color-primary-solid)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)]"
+                >
+                  {supabaseConfigured ? 'Sign In / Create Account' : 'View Auth Setup'}
+                </Link>
+              </div>
+              {getSupabaseConfigIssue() && (
+                <p className="text-xs font-medium text-[var(--color-danger)]">
+                  {getSupabaseConfigIssue()}
+                </p>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -594,13 +604,19 @@ export default function SettingsPage() {
                     Signed in as {authUser?.email}
                   </p>
                   <p className="text-[var(--text-secondary)]">
-                    Sync status: {syncStatus}
+                    Sync status:{' '}
+                    {formatSyncStatusLabel({
+                      status: syncStatus,
+                      isOnline,
+                      queuedCount: workspace.queuedCount,
+                      isGuest: false,
+                    })}
                     {lastSyncedAt
                       ? ` • Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}`
                       : ''}
                   </p>
                   {syncError && (
-                    <p className="text-[var(--color-danger)]">{syncError}</p>
+                    <p className="mt-0.5 text-[var(--color-danger)]">{syncError}</p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -610,7 +626,7 @@ export default function SettingsPage() {
                     className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-xs font-medium"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    Sync Now
+                    {syncStatus === 'failed' ? 'Retry Sync' : 'Sync Now'}
                   </button>
                   <button
                     type="button"
@@ -676,7 +692,7 @@ export default function SettingsPage() {
                   await signOutCloud(true);
                   setSignOutWarningOpen(false);
                 }}
-                className="min-h-[44px] rounded-xl bg-[var(--color-danger)] px-4 text-sm font-semibold text-white"
+                className="min-h-[44px] rounded-xl bg-[var(--color-danger-solid)] px-4 text-sm font-semibold text-white"
               >
                 Sign Out &amp; Clear Cache
               </button>
@@ -721,7 +737,7 @@ export default function SettingsPage() {
                 type="button"
                 disabled={deletePhrase.trim() !== 'DELETE'}
                 onClick={() => void handleConfirmDestructiveReset()}
-                className="min-h-[44px] rounded-xl bg-[var(--color-danger)] px-4 text-sm font-semibold text-white disabled:opacity-40"
+                className="min-h-[44px] rounded-xl bg-[var(--color-danger-solid)] px-4 text-sm font-semibold text-white disabled:opacity-40"
               >
                 Confirm Delete
               </button>

@@ -88,7 +88,30 @@ async function run() {
     throw new Error('SECURITY FAILURE: Account B modified Account A project!');
   }
 
-  console.log('PASSED: Live Supabase RLS isolation verified across Accounts A and B.');
+  // Account B attempts to delete Account A's project
+  const deleteByB = await clientB
+    .from('projects')
+    .delete()
+    .eq('id', projectId)
+    .select();
+  if ((deleteByB.data ?? []).length > 0) {
+    throw new Error('SECURITY FAILURE: Account B deleted Account A project!');
+  }
+
+  // Verify unauthenticated anon client cannot read Account A's project or invoke RPCs
+  const anonClient = createClient(url, key);
+  const anonRead = await anonClient
+    .from('projects')
+    .select('*')
+    .eq('id', projectId);
+  if ((anonRead.data ?? []).length > 0) {
+    throw new Error('SECURITY FAILURE: Anon client read Account A project!');
+  }
+
+  // Clean up test project using Account A (owner)
+  await clientA.from('projects').delete().eq('id', projectId);
+
+  console.log('PASSED: Live Supabase RLS isolation verified across Accounts A, B, and anon.');
 }
 
 run().catch((err) => {

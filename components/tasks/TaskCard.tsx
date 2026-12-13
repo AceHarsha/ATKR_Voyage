@@ -193,8 +193,8 @@ export function TaskCard({
                 type="button"
                 disabled={disabled}
                 onClick={() => void onIncrement(1)}
-                aria-label={`Increase ${template.title} count`}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[var(--color-primary)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
+                aria-label={`Add 1 to ${template.title}`}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-[var(--color-primary-solid)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)] disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add 1</span>
@@ -221,7 +221,7 @@ export function TaskCard({
                 <span
                   className={`flex h-4 w-4 items-center justify-center rounded border ${
                     checked
-                      ? 'border-[var(--color-success)] bg-[var(--color-success)] text-white'
+                      ? 'border-[var(--color-success-solid)] bg-[var(--color-success-solid)] text-white'
                       : 'border-[var(--text-secondary)]'
                   }`}
                 >
@@ -375,7 +375,7 @@ export function TaskCard({
               <button
                 type="submit"
                 disabled={disabled || savingMeta}
-                className="min-h-[44px] rounded-xl bg-[var(--color-primary)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-40"
+                className="min-h-[44px] rounded-xl bg-[var(--color-primary-solid)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--color-primary-solid-hover)] disabled:opacity-40"
               >
                 {savingMeta ? 'Saving…' : 'Save Details'}
               </button>
